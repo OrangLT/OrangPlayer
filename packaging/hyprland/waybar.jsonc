@@ -1,0 +1,35 @@
+// save as ~/.config/waybar/orangplayer.jsonc, then in config.jsonc
+//   "include": ["~/.config/waybar/orangplayer.jsonc"],
+//   "modules-center": ["group/orangplayer"],
+{
+    "group/orangplayer": {
+        "orientation": "inherit",
+        "modules": ["image#orangplayer", "custom/orangplayer", "custom/orangplayer-prev", "custom/orangplayer-play", "custom/orangplayer-next"]
+    },
+    "image#orangplayer": {
+        "exec": "orangplayer status --format '{cover}'",
+        "size": 22,
+        "interval": 3,
+        "on-click": "orangplayer toggle"
+    },
+    "custom/orangplayer": {
+        "exec": "orangplayer status --format waybar --follow",
+        "return-type": "json",
+        "max-length": 40,
+        "on-click": "orangplayer toggle",
+        "on-click-middle": "orangplayer like",
+        "on-click-right": "orangplayer mini",
+        "on-scroll-up": "orangplayer volume +5",
+        "on-scroll-down": "orangplayer volume -5"
+    },
+    "custom/orangplayer-prev": { "format": "\uf048", "tooltip": false, "on-click": "orangplayer previous" },
+    "custom/orangplayer-play": {
+        "exec": "orangplayer status --format waybar --follow",
+        "return-type": "json",
+        "format": "{icon}",
+        "format-icons": { "playing": "\uf04c", "default": "\uf04b" },
+        "tooltip": false,
+        "on-click": "orangplayer play-pause"
+    },
+    "custom/orangplayer-next": { "format": "\uf051", "tooltip": false, "on-click": "orangplayer next" }
+}

@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json
+PackageIdentifier: OrangLT.OrangPlayer
+PackageVersion: @VERSION@
+Platform:
+  - Windows.Desktop
+MinimumOSVersion: 10.0.17763.0
+InstallerType: inno
+InstallModes:
+  - interactive
+  - silent
+  - silentWithProgress
+UpgradeBehavior: install
+ProductCode: '{6E0C2C55-7A0B-4C2F-9E35-0B7C1A3F2D41}_is1'
+Protocols:
+  - orangplayer
+FileExtensions: [aac, aiff, ape, avi, flac, m3u, m3u8, m4a, m4v, mka, mkv, mov, mp3, mp4, mpg, oga, ogg, opus, pls, wav, webm, wma, wmv, wv]
+ReleaseDate: @DATE@
+Installers:
+  - Architecture: x64
+    Scope: user
+    InstallerUrl: https://github.com/OrangLT/OrangPlayer/releases/download/v@VERSION@/OrangPlayer-@VERSION@-setup.exe
+    InstallerSha256: @SHA256@
+    InstallerSwitches:
+      Custom: /CURRENTUSER
+  - Architecture: x64
+    Scope: machine
+    InstallerUrl: https://github.com/OrangLT/OrangPlayer/releases/download/v@VERSION@/OrangPlayer-@VERSION@-setup.exe
+    InstallerSha256: @SHA256@
+    InstallerSwitches:
+      Custom: /ALLUSERS
+    ElevationRequirement: elevatesSelf
+ManifestType: installer
+ManifestVersion: 1.10.0

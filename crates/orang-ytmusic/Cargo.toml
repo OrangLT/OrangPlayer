@@ -1,0 +1,25 @@
+[package]
+name = "orang-ytmusic"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "YouTube Music account helper for OrangPlayer using browser cookies and InnerTube"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+reqwest.workspace = true
+rusqlite.workspace = true
+sha1.workspace = true
+hex.workspace = true
+dirs.workspace = true
+regex.workspace = true
+aes = "0.9"
+cbc = "0.2"
+pbkdf2 = "0.13"
+hmac = "0.13"
+
+[target.'cfg(unix)'.dependencies]
+futures-util.workspace = true
+zbus = { version = "6.6", default-features = false, features = ["tokio"] }

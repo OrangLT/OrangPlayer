@@ -1,0 +1,60 @@
+[package]
+name = "orang-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Core media player backend for OrangPlayer (tracks, SQLite library, libmpv, spectrum, snow, skins, lyrics, search, downloads, integrations)"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+reqwest.workspace = true
+rusqlite.workspace = true
+url.workspace = true
+regex.workspace = true
+sha1.workspace = true
+sha2.workspace = true
+hex.workspace = true
+chrono.workspace = true
+uuid.workspace = true
+rand.workspace = true
+dirs.workspace = true
+image.workspace = true
+unicode-normalization.workspace = true
+futures-util.workspace = true
+libc.workspace = true
+encoding_rs.workspace = true
+lofty = "0.26"
+notify = "9"
+zip = { version = "9", default-features = false, features = ["deflate", "deflate64"] }
+tokio-tungstenite = { version = "0.30", features = ["native-tls"] }
+boa_engine = { version = "0.22", default-features = false }
+arboard = "3.7"
+
+[target.'cfg(unix)'.dependencies]
+zbus = { version = "6.6", default-features = false, features = ["tokio", "proxy"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-core = "0.62"
+windows-registry = "0.101"
+windows = { version = "0.62", features = [
+    "Foundation",
+    "Media",
+    "Storage_Streams",
+    "Win32_Foundation",
+    "Win32_Media_Audio",
+    "Win32_Security",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_JobObjects",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Threading",
+    "Win32_System_Variant",
+    "Win32_System_WinRT",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[build-dependencies]
+pkg-config = "0.3"

@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.10.0.schema.json
+PackageIdentifier: OrangLT.OrangPlayer
+PackageVersion: @VERSION@
+PackageLocale: en-US
+Publisher: OrangLT
+PublisherUrl: https://github.com/OrangLT
+PublisherSupportUrl: https://github.com/OrangLT/OrangPlayer/issues
+PackageName: OrangPlayer
+PackageUrl: https://github.com/OrangLT/OrangPlayer
+License: GPL-3.0-or-later
+LicenseUrl: https://github.com/OrangLT/OrangPlayer/blob/main/LICENSE
+ShortDescription: Music and video from your files, YouTube, YT Music, SoundCloud and Spotify in one window
+Tags:
+  - media-player
+  - music
+  - video
+  - youtube
+  - spotify
+  - lyrics
+ReleaseNotesUrl: https://github.com/OrangLT/OrangPlayer/releases/tag/v@VERSION@
+ManifestType: defaultLocale
+ManifestVersion: 1.10.0

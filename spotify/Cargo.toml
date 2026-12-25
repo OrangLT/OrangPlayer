@@ -1,0 +1,27 @@
+[package]
+name = "orang-spotify"
+version = "0.1.0"
+edition = "2024"
+description = "Spotify sidecar for OrangPlayer: login, library, lyrics and playback through librespot"
+license = "MIT"
+
+[dependencies]
+librespot-core = "0.8"
+librespot-audio = "0.8"
+librespot-playback = { version = "0.8", default-features = false, features = ["native-tls"] }
+librespot-metadata = "0.8"
+librespot-protocol = "0.8"
+librespot-oauth = "0.8"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-std", "io-util", "sync", "time", "net"] }
+serde_json = "1"
+http = "1"
+bytes = "1"
+url = "2"
+protobuf = "3"
+
+# pulse on linux like everything else there, wasapi through rodio on windows
+[target.'cfg(unix)'.dependencies]
+librespot-playback = { version = "0.8", default-features = false, features = ["pulseaudio-backend"] }
+
+[target.'cfg(windows)'.dependencies]
+librespot-playback = { version = "0.8", default-features = false, features = ["rodio-backend"] }

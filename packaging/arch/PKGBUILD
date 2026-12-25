@@ -1,0 +1,35 @@
+# builds from this checkout, run makepkg -si in this folder
+pkgname=orangplayer
+pkgver=2.0.0
+pkgrel=10
+pkgdesc="Media player for your files, YouTube, YT Music, SoundCloud and Spotify, with lyrics, downloads and skins"
+arch=('x86_64')
+url="https://github.com/OrangLT/OrangPlayer"
+license=('GPL-3.0-or-later')
+depends=('mpv' 'yt-dlp' 'ffmpeg' 'libpulse' 'openssl' 'libglvnd' 'libxkbcommon' 'libxkbcommon-x11' 'libxcursor' 'libxi' 'fontconfig' 'hicolor-icon-theme' 'noto-fonts-cjk')
+makedepends=('cargo')
+optdepends=('discord: Rich Presence')
+options=('!lto' '!debug')
+conflicts=('orang-player' 'orangplayer-bin')
+replaces=('orang-player')
+
+_root="$(realpath "$startdir/../..")"
+
+prepare() {
+    cd "$_root"
+    cargo fetch --locked
+}
+
+build() {
+    cd "$_root"
+    cargo build --release --frozen
+}
+
+check() {
+    cd "$_root"
+    cargo test --release --frozen -p orang-core -p orang-ytmusic -p orang-app -- --test-threads=1 # tests share one test root
+}
+
+package() {
+    "$_root/packaging/install.sh" "$pkgdir"
+}

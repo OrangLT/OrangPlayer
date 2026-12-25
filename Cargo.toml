@@ -1,0 +1,55 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/orang-core",
+    "crates/orang-ytmusic",
+    "crates/orang-app",
+    "spotify",
+]
+
+exclude = ["vendor"]
+
+[workspace.package]
+version = "2.0.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-std", "io-util", "sync", "time", "net", "process", "fs"] }
+reqwest = { version = "0.13", default-features = false, features = ["native-tls", "json", "gzip", "deflate", "brotli", "stream", "charset", "http2"] }
+rusqlite = { version = "0.43", features = ["bundled"] }
+url = "2"
+regex = "1"
+sha1 = "0.11"
+sha2 = "0.11"
+hex = "0.4"
+chrono = "0.4"
+uuid = { version = "1", features = ["v4"] }
+rand = "0.10"
+dirs = "7"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp", "gif", "webp", "ico"] }
+unicode-normalization = "0.1"
+futures-util = "0.3"
+libc = "0.2"
+encoding_rs = "0.8"
+
+[profile.dev]
+incremental = false # saves a lot of disk space
+
+# nearly as fast as release and quicker to build, for trying things out
+[profile.fast]
+inherits = "release"
+opt-level = 2
+lto = false
+codegen-units = 16
+incremental = true
+
+[profile.release]
+lto = "thin"
+strip = true
+
+[patch.crates-io]
+librespot-core = { path = "spotify/vendor/librespot-core" }
+glutin-winit = { path = "vendor/glutin-winit" }

@@ -1,0 +1,16 @@
+/* the button icons need a Nerd Font or Font Awesome */
+#image.orangplayer {
+    padding: 0 4px 0 8px;
+}
+#custom-orangplayer,
+#custom-orangplayer-prev,
+#custom-orangplayer-play,
+#custom-orangplayer-next {
+    padding: 0 8px;
+}
+#custom-orangplayer.paused {
+    opacity: 0.6;
+}
+#custom-orangplayer.liked {
+    font-weight: bold;
+}
