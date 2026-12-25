@@ -30,6 +30,9 @@ UninstallDisplayName=OrangPlayer
 WizardStyle=modern dynamic
 WizardImageFile=wizard.png
 WizardSmallImageFile=wizard-small.png
+; without these a dark windows gets the pictures of inno setup
+WizardImageFileDynamicDark=wizard.png
+WizardSmallImageFileDynamicDark=wizard-small.png
 DisableWelcomePage=no
 ShowLanguageDialog=no
 Compression=lzma2/ultra64

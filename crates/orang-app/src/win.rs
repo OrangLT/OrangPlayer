@@ -25,6 +25,8 @@ const NEXT: u32 = 3;
 const TIMER: usize = 0x4f50;
 
 static RUNNING: AtomicBool = AtomicBool::new(false);
+/// a see through skin is on
+pub static BARE: AtomicBool = AtomicBool::new(false);
 
 /// the short lived process that open() starts
 pub fn opened_link() -> bool {
@@ -140,6 +142,16 @@ impl Window {
             SetTimer(Some(hwnd), TIMER, 500, None);
         }
         Self { hwnd, bar: None }
+    }
+
+    /// egui gives every window without a title bar a square shadow
+    pub fn no_shadow(&self, frame: &eframe::Frame) {
+        use winit::platform::windows::WindowExtWindows;
+        if BARE.load(Ordering::Relaxed)
+            && let Some(window) = frame.winit_window()
+        {
+            window.set_undecorated_shadow(false);
+        }
     }
 
     pub fn title_bar(&mut self, theme: &Theme) {

@@ -33,6 +33,9 @@ pub fn show(ui: &mut egui::Ui, cx: &mut Ctx) {
         let count = ((w / 14.0).round() as usize).max(24);
         let levels: Vec<f32> = if live { cx.core.visualizer.levels(count, false) } else { vec![] };
         widgets::visualizer_bars(ui.painter(), th, vr, &levels, count, th.primary_hover, theme::alpha(th.primary, 0.35), false, 0.16);
+        if live {
+            ui.ctx().request_repaint();
+        }
         if th.snowing() {
             let dt = ui.input(|i| i.stable_dt);
             let sim = &mut cx.ui.snow_vis_bar;

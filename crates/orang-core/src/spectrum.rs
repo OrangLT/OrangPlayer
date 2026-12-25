@@ -95,6 +95,16 @@ pub fn buckets(bars: &[f32], n: usize, peak: bool) -> Vec<f32> {
     if size == 0 || n == 0 {
         return out;
     }
+    if n > size {
+        // copies of a bar would look like steps
+        for (i, v) in out.iter_mut().enumerate() {
+            let at = ((i as f32 + 0.5) * size as f32 / n as f32 - 0.5).clamp(0.0, (size - 1) as f32);
+            let a = at as usize;
+            let b = (a + 1).min(size - 1);
+            *v = bars[a] + (bars[b] - bars[a]) * (at - a as f32);
+        }
+        return out;
+    }
     for i in 0..n {
         let s = (i * size / n).min(size - 1);
         let e = (s + 1).max((i + 1) * size / n);
@@ -164,7 +174,7 @@ mod tests {
         let four = [0.2f32, 0.4, 1.0, 0.0];
         assert!(near(&buckets(&four, 2, false), &[0.3, 0.5]));
         assert!(near(&buckets(&four, 2, true), &[0.4, 1.0]));
-        assert!(near(&buckets(&[0.5, 1.0], 4, false), &[0.5, 0.5, 1.0, 1.0]));
+        assert!(near(&buckets(&[0.5, 1.0], 4, false), &[0.5, 0.625, 0.875, 1.0]));
         assert!(near(&buckets(&[], 3, true), &[0.0, 0.0, 0.0]));
     }
 }

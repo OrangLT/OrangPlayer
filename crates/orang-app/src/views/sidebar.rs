@@ -329,4 +329,7 @@ pub fn show(ui: &mut egui::Ui, cx: &mut Ctx) {
     }
 
     cx.core.visualizer.hold("sidebar-playing-bars", any_bars && live);
+    if any_bars && live {
+        ui.ctx().request_repaint();
+    }
 }

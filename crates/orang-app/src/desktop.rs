@@ -46,7 +46,9 @@ pub fn bring() {
 pub fn bare(on: bool) {
     #[cfg(target_os = "linux")]
     hyprland::bare(on);
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(windows)]
+    crate::win::BARE.store(on, std::sync::atomic::Ordering::Relaxed);
+    #[cfg(not(any(target_os = "linux", windows)))]
     let _ = on;
 }
 

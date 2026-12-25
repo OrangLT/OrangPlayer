@@ -64,6 +64,8 @@ struct VisualizerInner {
     running: AtomicBool,
     gain_bits: AtomicU64,
     bars: Mutex<[f32; BARS]>,
+    // the bars before the last tick, and when that was
+    before: Mutex<([f32; BARS], Instant)>,
     taps: Mutex<HashMap<u32, Tap>>,
     control: Mutex<ControlState>,
     /// the sound server went away
@@ -95,6 +97,8 @@ impl Default for Visualizer {
     }
 }
 
+const TICK: Duration = Duration::from_millis(16);
+
 impl Visualizer {
     pub fn new() -> Self {
         Self::on_server(
@@ -109,6 +113,7 @@ impl Visualizer {
                 running: AtomicBool::new(false),
                 gain_bits: AtomicU64::new(1.0f64.to_bits()),
                 bars: Mutex::new([0.0; BARS]),
+                before: Mutex::new(([0.0; BARS], Instant::now())),
                 taps: Mutex::new(HashMap::new()),
                 control: Mutex::new(ControlState {
                     holders: HashSet::new(),
@@ -176,7 +181,14 @@ impl Visualizer {
     }
 
     pub fn levels(&self, n: usize, peak: bool) -> Vec<f32> {
-        let bars = self.bars();
+        // the ticks and the screen run at their own pace, in between keeps the motion even
+        let before = self.inner.before.lock().unwrap();
+        let mut bars = self.bars();
+        let t = (before.1.elapsed().as_secs_f32() / TICK.as_secs_f32()).min(1.0);
+        for (v, old) in bars.iter_mut().zip(before.0) {
+            *v = old + (*v - old) * t;
+        }
+        drop(before);
         spectrum::buckets(&bars, n, peak)
     }
 
@@ -237,7 +249,9 @@ impl VisualizerInner {
             mix.fill(0.0);
         }
 
+        let mut before = self.before.lock().unwrap();
         let mut bars = self.bars.lock().unwrap();
+        *before = (*bars, Instant::now());
         if (!any || gain < 1e-6) && bars.iter().all(|&v| v < 0.001) {
             return;
         }
@@ -263,7 +277,7 @@ impl VisualizerInner {
                 #[cfg(unix)]
                 let mut tried = Instant::now();
                 while !stop_flag.load(Ordering::Relaxed) {
-                    std::thread::sleep(Duration::from_millis(16));
+                    std::thread::sleep(TICK);
                     if stop_flag.load(Ordering::Relaxed) {
                         break;
                     }

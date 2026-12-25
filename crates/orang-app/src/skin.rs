@@ -63,6 +63,8 @@ fn window_cmds(ctx: &egui::Context, info: &SkinInfo, normal: Vec2) {
     crate::desktop::bare(skinned && info.transparent);
     ctx.send_viewport_cmd(VC::Decorations(!(skinned && info.frameless)));
     ctx.send_viewport_cmd(VC::Transparent(skinned && info.transparent));
+    // the shadow goes in the frame after this one
+    ctx.request_repaint();
     ctx.send_viewport_cmd(VC::WindowLevel(if skinned && info.on_top { WindowLevel::AlwaysOnTop } else { WindowLevel::Normal }));
     if skinned {
         let mw = if info.min_width > 0 { info.min_width as f32 } else { 200.0 };

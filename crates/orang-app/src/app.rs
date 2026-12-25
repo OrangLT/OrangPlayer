@@ -722,7 +722,10 @@ impl eframe::App for OrangApp {
             self.theme = new_theme;
         }
         #[cfg(windows)]
-        self.win.title_bar(&self.theme);
+        {
+            self.win.title_bar(&self.theme);
+            self.win.no_shadow(frame);
+        }
         let art_src = snap.track.as_ref().map(|t| t.art.clone()).unwrap_or_default();
         if let Some(sampled) = self.assets.images.art_tint(&ctx, &art_src) {
             self.ui.art_tint_now.set_sampled(&art_src, sampled, self.theme.primary, now, self.theme.reduce_motion);

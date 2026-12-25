@@ -113,15 +113,15 @@ fn import_key(key: &windows_registry::Key, prefix: &str, store: &mut IniStore) {
     }
 }
 
-/// mpv opens long paths only in this form
+/// mpv opens long paths and network folders only in this form
 pub fn long_path(path: &str) -> String {
     let drive = path.as_bytes().get(1) == Some(&b':');
-    if path.encode_utf16().count() < 248 || path.contains("://") {
+    if path.contains("://") {
         path.to_string()
-    } else if drive {
-        format!(r"\\?\{}", path.replace('/', "\\"))
-    } else if let Some(share) = path.replace('/', "\\").strip_prefix(r"\\").filter(|s| !s.starts_with('?')) {
+    } else if let Some(share) = path.replace('/', "\\").strip_prefix(r"\\").filter(|s| !s.starts_with(['?', '.'])) {
         format!(r"\\?\UNC\{share}")
+    } else if drive && path.encode_utf16().count() >= 248 {
+        format!(r"\\?\{}", path.replace('/', "\\"))
     } else {
         path.to_string()
     }
@@ -236,6 +236,7 @@ mod tests {
         assert!(long_path(&long).starts_with(r"\\?\C:\xxx"));
         assert_eq!(long_path("C:/a.mp3"), "C:/a.mp3");
         assert!(long_path(&format!("//nas/{}", "x".repeat(300))).starts_with(r"\\?\UNC\nas\xxx"));
+        assert_eq!(long_path("//nas/music/a.mp3"), r"\\?\UNC\nas\music\a.mp3");
         let url = format!("https://a.b/{}", "x".repeat(300));
         assert_eq!(long_path(&url), url);
     }
