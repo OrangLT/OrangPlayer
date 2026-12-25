@@ -1,0 +1,10 @@
+{
+    "name": "Retro",
+    "author": "OrangPlayer",
+    "description": "A late-90s desktop player: green LCD, scrolling title, bevelled buttons",
+    "frameless": true,
+    "width": 550,
+    "height": 232,
+    "minWidth": 550,
+    "minHeight": 232
+}

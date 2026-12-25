@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=OrangPlayer
+GenericName=Media Player
+Comment=Music and video from your files, YouTube, YT Music, SoundCloud and Spotify
+Exec=orangplayer %U
+Icon=orangplayer
+Terminal=false
+Categories=AudioVideo;Audio;Video;Player;
+Keywords=music;video;youtube;spotify;soundcloud;lyrics;playlist;
+MimeType=audio/mpeg;audio/flac;audio/ogg;audio/opus;audio/mp4;audio/x-m4a;audio/aac;audio/wav;audio/x-wav;audio/x-ape;audio/x-wavpack;audio/x-mpegurl;audio/mpegurl;audio/x-scpls;video/mp4;video/x-matroska;video/webm;video/quicktime;video/x-msvideo;x-scheme-handler/spotify;x-scheme-handler/orangplayer;
+StartupWMClass=orangplayer

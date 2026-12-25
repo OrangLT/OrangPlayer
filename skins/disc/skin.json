@@ -1,0 +1,12 @@
+{
+    "name": "Disc",
+    "author": "OrangPlayer",
+    "description": "A round window: the cover spins like a record, the ring is the song",
+    "frameless": true,
+    "transparent": true,
+    "onTop": true,
+    "width": 340,
+    "height": 340,
+    "minWidth": 340,
+    "minHeight": 340
+}

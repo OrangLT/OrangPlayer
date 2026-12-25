@@ -1,0 +1,9 @@
+{
+  "name": "orangplayer-relay",
+  "private": true,
+  "description": "Listen together relay for OrangPlayer",
+  "main": "relay.js",
+  "dependencies": {
+    "ws": "8.22.0"
+  }
+}

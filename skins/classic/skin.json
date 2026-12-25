@@ -1,0 +1,11 @@
+{
+    "name": "Classic",
+    "author": "OrangPlayer",
+    "description": "Glass panel with a big round play button, after Windows Media Player 11",
+    "frameless": true,
+    "transparent": true,
+    "width": 580,
+    "height": 330,
+    "minWidth": 520,
+    "minHeight": 300
+}

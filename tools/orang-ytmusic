@@ -1,0 +1,125 @@
+#!/usr/bin/python3
+import glob
+import json
+import os
+import sys
+
+
+def cookie():
+    from yt_dlp.cookies import extract_cookies_from_browser
+
+    home = os.path.expanduser("~")
+    tries = [("firefox", None)]
+    for d in (".config/zen", ".zen", ".var/app/app.zen_browser.zen/.zen", ".librewolf", ".config/librewolf", ".floorp", ".waterfox"):
+        tries += [("firefox", p) for p in glob.glob(f"{home}/{d}/*/") if os.path.exists(p + "cookies.sqlite")]
+    tries += [(b, None) for b in ("chrome", "chromium", "brave", "vivaldi", "edge", "opera")]
+    # first browser signed in to youtube wins, even if someone has two
+    for browser, profile in tries:
+        try:
+            jar = extract_cookies_from_browser(browser, profile, logger=Quiet())
+        except Exception:
+            continue
+        c = {k.name: k.value for k in jar if k.domain.endswith("youtube.com")}
+        if "__Secure-3PAPISID" in c:
+            return "; ".join(f"{k}={v}" for k, v in c.items())
+    raise SystemExit(fail("Sign in to YouTube Music in your browser first"))
+
+
+class Quiet:
+    def debug(self, *a, **k): pass
+    def info(self, *a, **k): pass
+    def warning(self, *a, **k): pass
+    def error(self, *a, **k): pass
+
+
+def fail(msg):
+    print(msg, file=sys.stderr)
+    return 1
+
+
+def api():
+    from ytmusicapi import YTMusic
+    from ytmusicapi.helpers import initialize_headers
+
+    h = dict(initialize_headers())
+    # the SAPISIDHASH marker makes ytmusicapi sign each request from the cookie
+    h.update({"cookie": cookie(), "authorization": "SAPISIDHASH", "x-goog-authuser": "0", "origin": "https://music.youtube.com"})
+    return YTMusic(auth=h)
+
+
+def art(thumbs):
+    return max(thumbs or [{}], key=lambda t: t.get("width", 0) * t.get("height", 0)).get("url", "")
+
+
+def names(artists):
+    return ", ".join(a["name"] for a in artists or [])
+
+
+def track(t, album=None):
+    t = {**(album or {}), **{k: v for k, v in t.items() if v}}
+    alb = t.get("album") or ""
+    return {
+        "source": "ytmusic",
+        "id": t["videoId"],
+        "title": t.get("title") or "",
+        "artist": names(t.get("artists")),
+        "album": alb.get("name", "") if isinstance(alb, dict) else alb,
+        "duration": t.get("duration_seconds") or 0,
+        "art": art(t.get("thumbnails")),
+    }
+
+
+def tracks(items, album=None):
+    return [track(t, album) for t in items if t.get("videoId")]
+
+
+def shelf_item(c):
+    if c.get("videoId"):
+        return track(c)
+    if (c.get("browseId") or "").startswith("MPREb") or (not c.get("browseId") and c.get("playlistId")):
+        return {"id": c.get("browseId") or c["playlistId"], "name": c.get("title", ""),
+                "subtitle": names(c.get("artists")) or c.get("description") or c.get("year") or "", "picture": art(c.get("thumbnails"))}
+
+
+def album(a):
+    return {"id": a["browseId"], "name": a.get("title", ""), "subtitle": " · ".join(x for x in ("Album", names(a.get("artists")), str(a.get("year") or "")) if x),
+            "picture": art(a.get("thumbnails"))}
+
+
+def main(cmd, *args):
+    yt = api()
+    if cmd == "account":
+        a = yt.get_account_info()
+        return {"name": a.get("accountName", ""), "image": a.get("accountPhotoUrl", "")}
+    if cmd == "playlists":
+        return [{"id": p["playlistId"], "name": p["title"], "count": int(str(p.get("count") or 0).replace(",", "") or 0), "picture": art(p.get("thumbnails"))}
+                for p in yt.get_library_playlists(limit=None) if p["playlistId"] not in ("LM", "SE")]
+    if cmd == "home":
+        shelves = [{"title": s["title"], "items": [i for i in map(shelf_item, s["contents"]) if i]} for s in yt.get_home(limit=12)]
+        return [s for s in shelves if s["items"]]
+    if cmd == "albums":
+        return [album(a) for a in yt.get_library_albums(limit=None)]
+    if cmd == "playlist" and args[0].startswith("MPREb"):
+        a = yt.get_album(args[0])
+        return {"name": a.get("title", ""), "tracks": tracks(a.get("tracks") or [], {"album": a.get("title", ""), "thumbnails": a.get("thumbnails")})}
+    if cmd == "playlist":
+        p = yt.get_playlist(args[0], limit=200 if args[0].startswith("RD") else None)
+        return {"name": p.get("title", ""), "tracks": tracks(p.get("tracks") or [])}
+    if cmd == "likes":
+        return tracks(yt.get_liked_songs(limit=None).get("tracks") or [])
+    if cmd == "rate":
+        yt.rate_song(args[0], "LIKE" if args[1] == "like" else "INDIFFERENT")
+        return {}
+    raise SystemExit(fail(f"unknown command {cmd}"))
+
+
+if __name__ == "__main__":
+    try:
+        print(json.dumps(main(*sys.argv[1:])))
+    except ImportError as e:
+        sys.exit(fail(f"missing {e.name}, install python-ytmusicapi"))
+    except SystemExit:
+        raise
+    except Exception as e:
+        # ytmusicapi parse errors dump the whole response
+        sys.exit(fail((str(e).strip().splitlines() or [type(e).__name__])[0][:200]))
