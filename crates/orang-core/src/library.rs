@@ -1396,8 +1396,14 @@ impl Library {
     }
 
     pub fn save_track(&self, track: &Track) {
-        let conn = self.inner.db.lock().unwrap();
-        save_track_locked(&conn, track);
+        if track.source.is_empty() || track.id.is_empty() {
+            return;
+        }
+        {
+            let conn = self.inner.db.lock().unwrap();
+            save_track_locked(&conn, track);
+        }
+        self.inner.revision.fetch_add(1, Ordering::SeqCst);
     }
 
     pub fn track(&self, key: &str) -> Option<Track> {
@@ -1409,6 +1415,16 @@ impl Library {
         .ok()
         .flatten()
         .and_then(|s| parse_track_json(&s))
+    }
+
+    /// in the order of the keys, without unknown ones and files that are gone
+    pub fn tracks_by_keys(&self, keys: &[String]) -> Vec<Track> {
+        let conn = self.inner.db.lock().unwrap();
+        let sql = "SELECT data FROM tracks WHERE key = ?1 AND (source <> 'local' OR in_library = 1)";
+        keys.iter()
+            .flat_map(|k| tracks_from_query(&conn, sql, &[rusqlite::types::Value::Text(k.clone())]))
+            .filter(|t| t.source != "local" || (!t.path.is_empty() && Path::new(&t.path).exists()))
+            .collect()
     }
 
     pub fn file_track(&self, path: &str) -> Track {

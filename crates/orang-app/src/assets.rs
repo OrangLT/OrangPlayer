@@ -14,6 +14,7 @@ use std::{
 };
 
 const INTER_TTF: &[u8] = include_bytes!("../../../assets/fonts/Inter.ttf");
+const TINY5_TTF: &[u8] = include_bytes!("../../../assets/fonts/Tiny5.ttf");
 /// in front of a source it asks for the darker karaoke backdrop
 pub const DARK_PREFIX: &str = "dark|";
 pub const LOGO_SVG: &str = include_str!("../../../assets/logo.svg");
@@ -118,6 +119,13 @@ fn font_definitions(system: &[Arc<FontData>]) -> FontDefinitions {
             .insert(FontFamily::Name(family_name.into()), chain);
     }
 
+    // its dots have to stay on whole pixels
+    let tweak = FontTweak { hinting: Some(false), subpixel_binning: Some(false), ..Default::default() };
+    fonts.font_data.insert("tiny5".to_owned(), Arc::new(FontData::from_static(TINY5_TTF).tweak(tweak)));
+    let mut chain = vec!["tiny5".to_owned(), "inter-bold".to_owned()];
+    chain.extend(base_fallbacks);
+    fonts.families.insert(FontFamily::Name("Tiny5".into()), chain);
+
     fonts
 }
 
@@ -158,6 +166,7 @@ pub fn icon_svg(name: &str) -> Option<&'static str> {
         "log-out" => include_str!("../../../assets/icons/log-out.svg"),
         "maximize" => include_str!("../../../assets/icons/maximize.svg"),
         "mic-vocal" => include_str!("../../../assets/icons/mic-vocal.svg"),
+        "minus" => include_str!("../../../assets/icons/minus.svg"),
         "minimize-2" => include_str!("../../../assets/icons/minimize-2.svg"),
         "minimize" => include_str!("../../../assets/icons/minimize.svg"),
         "moon" => include_str!("../../../assets/icons/moon.svg"),

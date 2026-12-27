@@ -162,8 +162,8 @@ fn builtin_players() -> Vec<SkinInfo> {
             source: "builtin:classic".into(),
             frameless: true,
             transparent: true,
-            width: 580,
-            height: 330,
+            width: 600,
+            height: 350,
             min_width: 520,
             min_height: 300,
             ..Default::default()
@@ -172,7 +172,7 @@ fn builtin_players() -> Vec<SkinInfo> {
             id: "disc".into(),
             name: "Disc".into(),
             author: "OrangPlayer".into(),
-            description: "The cover spins like a record in a round window"
+            description: "A record with your cover, drag its edge to seek"
                 .into(),
             builtin: true,
             source: "builtin:disc".into(),

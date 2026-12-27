@@ -54,7 +54,7 @@ pub struct OrangApp {
     drawn_by_cpu: bool,
     #[cfg(target_os = "linux")]
     idle: Option<crate::linux::idle::Idle>,
-    last_min_size: (f32, f32),
+    started: bool,
     last_nav_serial: u32,
     fling: crate::fling::Fling,
     nav_started: f64,
@@ -126,7 +126,7 @@ impl OrangApp {
             drawn_by_cpu: cc.gl.as_deref().is_some_and(drawn_by_cpu),
             #[cfg(target_os = "linux")]
             idle: crate::linux::idle::Idle::new(cc),
-            last_min_size: (0.0, 0.0),
+            started: false,
             last_nav_serial: 0,
             fling: Default::default(),
             nav_started: -10.0,
@@ -749,19 +749,11 @@ impl eframe::App for OrangApp {
             }
         }
         let skin_info = (skin_id != "default").then(|| self.core.skins.skin(&skin_id));
-        let min = match &skin_info {
-            Some(s) => (if s.min_width > 0 { s.min_width as f32 } else { 200.0 }, if s.min_height > 0 { s.min_height as f32 } else { 80.0 }),
-            None => (980.0, 600.0),
-        };
-        let min: (f32, f32) = desktop::min_size(min.into()).into();
-        if min != self.last_min_size {
-            if skin_info.is_none() && self.last_min_size == (0.0, 0.0) {
-                // a window that isnt see through costs less and gets no blur
-                ctx.send_viewport_cmd(egui::ViewportCommand::Transparent(false));
-            }
-            self.last_min_size = min;
-            ctx.send_viewport_cmd(egui::ViewportCommand::MinInnerSize(vec2(min.0, min.1)));
+        if !std::mem::replace(&mut self.started, true) && skin_info.is_none() {
+            // a window that isnt see through costs less and gets no blur
+            ctx.send_viewport_cmd(egui::ViewportCommand::Transparent(false));
         }
+        skin::size_again(&ctx, &mut self.ui);
         if let Some(pos) = self.test_seek {
             if now > 0.6 {
                 self.core.player.seek(pos);

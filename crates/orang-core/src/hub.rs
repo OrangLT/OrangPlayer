@@ -1050,6 +1050,12 @@ fn handle_search_event(shared: &HubShared, event: SearchEvent) {
             shared.spotify.search(&query);
         }
         SearchEvent::Inspected { url, track } => {
+            // played before the details came, only the link was saved
+            if let (Some(t), Some(link)) = (&track, tracks::from_url(&url))
+                && shared.settings.lock().unwrap().searched_songs.contains(&link.key())
+            {
+                shared.library.save_track(&Track { source: link.source, id: link.id, ..t.clone() });
+            }
             shared.push_notification(UiNotification::LinkInspected { url, track });
         }
         SearchEvent::LinkResolved { url, title, tracks } => {
@@ -1723,6 +1729,15 @@ impl AppCore {
         };
         self.search
             .run(query, wanted_sources, local_results, self.spotify.logged_in());
+    }
+
+    /// for the list on the empty search page
+    pub fn remember_song(&self, track: &Track) {
+        if track.source.is_empty() || track.id.is_empty() {
+            return;
+        }
+        self.library.save_track(track);
+        self.settings.lock().unwrap().remember_song(&track.key());
     }
 
     pub fn suggest(&self, seeds: &[Track], exclude: &[Track], tag: impl Into<String>) {

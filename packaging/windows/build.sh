@@ -86,6 +86,7 @@ cp "$root/LICENSE" stage/LICENSE.txt
 cp "$win/third-party.txt" stage/
 mkdir stage/licenses
 cp "$root/assets/fonts/OFL.txt" stage/licenses/Inter.txt
+cp "$root/assets/fonts/OFL-Tiny5.txt" stage/licenses/Tiny5.txt
 cp "$root/assets/icons/LICENSE" stage/licenses/Lucide.txt
 cp "$root/spotify/LICENSE" stage/licenses/orang-spotify.txt
 cp "$root/crates/orang-ytmusic/LICENSE-ytmusicapi" stage/licenses/ytmusicapi.txt

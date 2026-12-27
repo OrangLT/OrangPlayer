@@ -129,6 +129,9 @@ pub fn show(ctx: &egui::Context, cx: &mut Ctx) {
                     let dl = core.downloads.state(&key);
                     let url = web_url(track);
                     if item(ui, "Play now", "play", false, false, true) {
+                        if context.searched {
+                            core.remember_song(track);
+                        }
                         out.push(UiAction::PlayTracks { tracks: vec![track.clone()], start: 0 });
                         close = true;
                     }
@@ -181,6 +184,10 @@ pub fn show(ctx: &egui::Context, cx: &mut Ctx) {
                             core.player.remove_at(qi);
                             close = true;
                         }
+                    }
+                    if context.recent && item(ui, "Remove from this list", "x", false, false, true) {
+                        core.settings.lock().unwrap().forget_song(Some(&key));
+                        close = true;
                     }
                     omenu_separator(ui, theme);
                     if !track.artist.is_empty() && item(ui, &format!("Search for {}", track.artist), "search", false, false, true) {

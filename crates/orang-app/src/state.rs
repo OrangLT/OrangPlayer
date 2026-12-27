@@ -64,6 +64,10 @@ pub struct TrackContext {
     pub playlist_id: Option<i64>,
     pub position: Option<i32>,
     pub queue_index: Option<usize>,
+    /// a search result, playing it is remembered
+    pub searched: bool,
+    /// a row of the list on the empty search page
+    pub recent: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -275,6 +279,11 @@ pub struct UiState {
     pub settings_room_code: String,
 
     pub normal_window_size: Vec2,
+    pub normal_maximized: bool,
+    /// the size asked for and the wrong one seen last
+    pub size_again: Option<(Vec2, Vec2)>,
+    pub maximize_next: bool,
+    pub sized_at: f64,
     pub pip: bool,
     pub disc_rotation: f32,
     pub retro_marquee_offset: f32,
@@ -293,6 +302,7 @@ pub struct UiState {
 
 impl Default for UiState {
     fn default() -> Self {
+        let (normal_window_size, normal_maximized) = crate::desktop::start_size();
         let mut snow_vis_now = SnowSim::default();
         snow_vis_now.amount = 0.0;
         snow_vis_now.set_depth(0.0);
@@ -345,7 +355,11 @@ impl Default for UiState {
             ytmusic_paste_open: false,
             ytmusic_paste: String::new(),
             settings_room_code: String::new(),
-            normal_window_size: Vec2::new(1360.0, 860.0),
+            normal_window_size,
+            normal_maximized,
+            size_again: None,
+            maximize_next: false,
+            sized_at: -1.0,
             pip: false,
             disc_rotation: 0.0,
             retro_marquee_offset: 0.0,

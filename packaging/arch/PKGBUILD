@@ -1,6 +1,6 @@
 # builds from this checkout, run makepkg -si in this folder
 pkgname=orangplayer
-pkgver=2.0.1
+pkgver=2.1.0
 pkgrel=10
 pkgdesc="Media player for your files, YouTube, YT Music, SoundCloud and Spotify, with lyrics, downloads and skins"
 arch=('x86_64')

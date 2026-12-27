@@ -60,6 +60,16 @@ pub fn shape(size: Option<Vec2>, corner: bool) {
     let _ = (size, corner);
 }
 
+/// and whether it starts maximized with that size behind it
+pub fn start_size() -> (Vec2, bool) {
+    let full = egui::vec2(1360.0, 860.0);
+    #[cfg(windows)]
+    if let Some(size) = crate::win::smaller_size(full.x, full.y) {
+        return (size.into(), true);
+    }
+    (full, false)
+}
+
 /// a tile can be any size, a minimum would only get in the way
 pub fn min_size(normal: Vec2) -> Vec2 {
     if on_hyprland() { normal.min(egui::vec2(200.0, 80.0)) } else { normal }

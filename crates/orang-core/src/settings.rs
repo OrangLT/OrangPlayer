@@ -324,7 +324,8 @@ pub struct AppSettings {
     pub onboarded: bool,
     pub shuffled_lists: Vec<String>,
     pub radio: String,
-    pub recent_searches: Vec<String>,
+    /// track keys, newest first
+    pub searched_songs: Vec<String>,
     pub library_sort: String,
     pub library_reverse: bool,
     pub library_sources: Vec<String>,
@@ -382,8 +383,10 @@ impl AppSettings {
             .and_then(|s| serde_json::from_str(&s).ok())
             .unwrap_or_default();
 
-        let recent_searches = store
-            .get_str("ui/recentSearches")
+        // older versions kept the typed words here
+        store.remove("ui/recentSearches");
+        let searched_songs = store
+            .get_str("ui/searchedSongs")
             .and_then(|s| serde_json::from_str(&s).ok())
             .unwrap_or_default();
 
@@ -431,7 +434,7 @@ impl AppSettings {
             onboarded: store.get_bool("ui/onboarded", false),
             shuffled_lists,
             radio: store.get_str("ui/radio").as_deref().unwrap_or("ytmusic").to_string(),
-            recent_searches,
+            searched_songs,
             library_sort: store.get_str("ui/librarySort").as_deref().unwrap_or("").to_string(),
             library_reverse: store.get_bool("ui/libraryReverse", false),
             library_sources,
@@ -477,8 +480,8 @@ impl AppSettings {
         );
         self.store.set_str("ui/radio", self.radio.clone());
         self.store.set_str(
-            "ui/recentSearches",
-            serde_json::to_string(&self.recent_searches).unwrap_or_else(|_| "[]".into()),
+            "ui/searchedSongs",
+            serde_json::to_string(&self.searched_songs).unwrap_or_else(|_| "[]".into()),
         );
         self.store.set_str("ui/librarySort", self.library_sort.clone());
         self.store.set_bool("ui/libraryReverse", self.library_reverse);
@@ -516,22 +519,17 @@ impl AppSettings {
         self.save();
     }
 
-    pub fn remember_search(&mut self, query: &str) {
-        let q = query.trim();
-        if q.is_empty() || q.starts_with("http://") || q.starts_with("https://") || q.starts_with("spotify:") {
-            return;
-        }
-        let lower = q.to_lowercase();
-        self.recent_searches.retain(|r| r.to_lowercase() != lower);
-        self.recent_searches.insert(0, q.to_string());
-        self.recent_searches.truncate(10);
+    pub fn remember_song(&mut self, key: &str) {
+        self.searched_songs.retain(|k| k != key);
+        self.searched_songs.insert(0, key.to_string());
+        self.searched_songs.truncate(20);
         self.save();
     }
 
-    pub fn forget_search(&mut self, query: Option<&str>) {
-        match query {
-            None => self.recent_searches.clear(),
-            Some(q) => self.recent_searches.retain(|r| r != q),
+    pub fn forget_song(&mut self, key: Option<&str>) {
+        match key {
+            None => self.searched_songs.clear(),
+            Some(key) => self.searched_songs.retain(|k| k != key),
         }
         self.save();
     }
@@ -592,6 +590,28 @@ mod tests {
             assert_eq!(s.get_str("ui/lastPage").as_deref(), Some("\"quoted\"; text"));
             assert_eq!(s.get_str("skins/trusted/\u{c5}=\u{17e}% a/b").as_deref(), Some("yes"));
         }
+        let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn searched_songs_are_newest_first_without_doubles() {
+        let path = std::env::temp_dir().join(format!("orang_ini_{}.conf", uuid::Uuid::new_v4()));
+        fs::write(&path, "[ui]\nrecentSearches=[\"old words\"]\nvolume=40\n").unwrap();
+        let load = || AppSettings::from_store(IniStore::load_from(path.clone()));
+        let key = |i: usize| format!("local:C:\\m\\{i}; \"x\", y.mp3");
+        let mut s = load();
+        assert_eq!((s.searched_songs.len(), s.volume), (0, 40.0));
+        (0..30).for_each(|i| s.remember_song(&key(i)));
+        s.remember_song(&key(25));
+        let mut s = load();
+        assert!(!s.store.contains("ui/recentSearches"));
+        assert_eq!(s.searched_songs.len(), 20);
+        assert_eq!(s.searched_songs[..3], [key(25), key(29), key(28)]);
+        assert_eq!(s.searched_songs[19], key(10));
+        s.forget_song(Some(&key(29)));
+        assert_eq!(load().searched_songs[..2], [key(25), key(28)]);
+        s.forget_song(None);
+        assert!(load().searched_songs.is_empty());
         let _ = fs::remove_file(&path);
     }
 

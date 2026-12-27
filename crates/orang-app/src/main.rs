@@ -38,15 +38,16 @@ fn main() -> eframe::Result {
     }
     #[cfg(windows)]
     orang_core::win::init();
+    let (size, maximized) = desktop::start_size();
     let mut viewport = eframe::egui::ViewportBuilder::default()
         .with_title("OrangPlayer")
         .with_app_id("orangplayer")
-        .with_inner_size([1360.0, 860.0])
+        .with_inner_size(size)
         .with_min_inner_size(desktop::min_size(eframe::egui::vec2(980.0, 600.0)))
         .with_transparent(true);
-    #[cfg(windows)]
-    if let Some(size) = win::smaller_size(1360.0, 860.0) {
-        viewport = viewport.with_inner_size(size).with_maximized(true);
+    // a saved skin would have to leave maximized while the window is still hidden
+    if maximized && matches!(orang_core::settings::IniStore::load().get_str("ui/skin").as_deref(), None | Some("" | "default")) {
+        viewport = viewport.with_maximized(true);
     }
     if let Some(rgba) = assets::render_app_icon_rgba(256) {
         viewport = viewport.with_icon(eframe::egui::IconData { rgba, width: 256, height: 256 });

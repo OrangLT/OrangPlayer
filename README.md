@@ -104,7 +104,7 @@ Parts made by others:
 - [librespot](https://github.com/librespot-org/librespot) (MIT) plays Spotify, the changed copy of its core is in `spotify/vendor/librespot-core` with its own license
 - [ytmusicapi](https://github.com/sigma67/ytmusicapi) (MIT), the YouTube Music helper follows its parsers, license in `crates/orang-ytmusic`
 - [glutin-winit](https://github.com/rust-windowing/glutin) (MIT), a changed copy is in `vendor`
-- [Inter](https://github.com/rsms/inter) font (OFL 1.1) and [Lucide](https://lucide.dev) icons (ISC), licenses in `assets`
+- [Inter](https://github.com/rsms/inter) and [Tiny5](https://github.com/Gissio/font_tiny5) fonts (OFL 1.1) and [Lucide](https://lucide.dev) icons (ISC), licenses in `assets`
 - What the Windows installer brings along is in [third-party.txt](packaging/windows/third-party.txt)
 
 OrangPlayer is not made or approved by Spotify, YouTube or SoundCloud. The Spotify login uses librespot and is not official.

@@ -33,6 +33,7 @@ install -Dm644 "$root/assets/logo.svg" "$prefix/share/icons/hicolor/scalable/app
 install -Dm644 -t "$prefix/share/orangplayer/hyprland" "$root"/packaging/hyprland/*
 install -Dm644 -t "$licenses" "$root/LICENSE"
 install -Dm644 "$root/assets/fonts/OFL.txt" "$licenses/Inter.txt"
+install -Dm644 "$root/assets/fonts/OFL-Tiny5.txt" "$licenses/Tiny5.txt"
 install -Dm644 "$root/assets/icons/LICENSE" "$licenses/Lucide.txt"
 install -Dm644 "$root/crates/orang-ytmusic/LICENSE-ytmusicapi" "$licenses/ytmusicapi.txt"
 install -Dm644 "$root/spotify/LICENSE" "$licenses/orang-spotify.txt"

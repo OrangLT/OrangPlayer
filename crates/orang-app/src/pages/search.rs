@@ -1,8 +1,8 @@
 use crate::app::Ctx;
-use crate::state::UiAction;
+use crate::state::{TrackContext, UiAction};
 use crate::theme::{self, TEXT, TEXT_LG, TEXT_SM, TEXT_XS};
 use crate::views::cards::{text_galley, text_galley_elide_middle, video_row};
-use crate::views::tracklist::{track_list, track_row, TrackListEvent, TrackListOpts};
+use crate::views::tracklist::{track_list, track_row, track_rows, TrackListEvent, TrackListOpts};
 use crate::widgets::{self, TabItem};
 use eframe::egui::{self, Align, Key, Layout, Rect, ScrollArea, Sense, UiBuilder, pos2, vec2};
 use eframe::egui::text::{CCursor, CCursorRange};
@@ -29,7 +29,8 @@ struct Mem {
     field_id: Option<egui::Id>,
     last_key: f64,
     held: Option<Held>,
-    queue_sig: (usize, String, String),
+    recent_rev: Option<(i32, i32, Vec<String>)>,
+    recent: Vec<Track>,
 }
 
 fn is_link_text(text: &str) -> bool {
@@ -59,8 +60,13 @@ fn inspect(cx: &mut Ctx, single: bool, link_source: &str) {
     }
 }
 
-fn remember(cx: &Ctx, q: &str) {
-    cx.core.settings.lock().unwrap().remember_search(q);
+fn play(cx: &Ctx, list: &[Track], i: usize) {
+    cx.core.remember_song(&list[i]);
+    cx.core.play_list(list.to_vec(), Some(i), "");
+}
+
+fn result_context() -> TrackContext {
+    TrackContext { searched: true, ..Default::default() }
 }
 
 fn run_key(cx: &mut Ctx, key: Key) {
@@ -91,8 +97,6 @@ pub fn show(ui: &mut egui::Ui, cx: &mut Ctx, query: &str) {
     let frame = ctx.cumulative_frame_nr();
     let mut snap = cx.core.search.snapshot();
 
-    let sig = (cx.snap.queue.len(), cx.snap.queue.first().map(|t| t.key()).unwrap_or_default(), cx.snap.queue.last().map(|t| t.key()).unwrap_or_default());
-
     let instance = (cx.ui.history.len(), query.to_owned());
     if mem.last_frame == 0 || frame > mem.last_frame + 1 || mem.instance != instance {
         mem.instance = instance;
@@ -101,7 +105,6 @@ pub fn show(ui: &mut egui::Ui, cx: &mut Ctx, query: &str) {
         cx.ui.search_inspecting = false;
         cx.ui.search_debounce_at = None;
         mem.held = None;
-        mem.queue_sig = sig.clone();
         if !query.is_empty() {
             cx.ui.search_text = query.to_owned();
             cx.core.run_search(query, &[]);
@@ -112,12 +115,6 @@ pub fn show(ui: &mut egui::Ui, cx: &mut Ctx, query: &str) {
         cx.ui.search_focus_requested = true;
     }
     mem.last_frame = frame;
-
-    // a search counts as done once something from it plays
-    if sig != mem.queue_sig {
-        remember(cx, &snap.query);
-        mem.queue_sig = sig;
-    }
 
     let spotify_search = cx.core.spotify.snapshot().search_enabled;
     let text_now = cx.ui.search_text.clone();
@@ -195,7 +192,6 @@ pub fn show(ui: &mut egui::Ui, cx: &mut Ctx, query: &str) {
             inspect(cx, single, &link.source);
         } else {
             cx.core.run_search(&text, &[]);
-            remember(cx, &text);
             snap = cx.core.search.snapshot();
         }
     }
@@ -234,43 +230,28 @@ pub fn show(ui: &mut egui::Ui, cx: &mut Ctx, query: &str) {
     }
     let tab = cx.ui.search_tab.clone();
 
-    let show_all = !is_link && tab == "all" && !snap.query.is_empty();
-    let show_yt = !is_link && tab == "youtube";
-    let show_other = !is_link && tab != "all" && tab != "youtube";
-    let recents: Vec<String> = cx.core.settings.lock().unwrap().recent_searches.clone();
-    let show_recents = snap.query.is_empty() && !is_link;
-    let n = [show_all, show_yt, show_other, show_recents].iter().filter(|b| **b).count();
-    if n > 0 {
-        let h = ((ui.available_height() - 16.0 * (n as f32 - 1.0)) / n as f32).max(0.0);
-        let mut first = true;
-        let mut section = |ui: &mut egui::Ui, w: f32, f: &mut dyn FnMut(&mut egui::Ui)| {
-            if !first {
-                ui.add_space(16.0);
+    if !is_link {
+        let (r, _) = ui.allocate_exact_size(vec2(cw, ui.available_height().max(0.0)), Sense::hover());
+        let ui = &mut ui.new_child(UiBuilder::new().max_rect(r).layout(Layout::top_down(Align::Min)));
+        ui.set_clip_rect(r.intersect(ui.clip_rect()));
+        if snap.query.is_empty() {
+            let rev = (cx.core.library.revision(), cx.core.library.history_revision(), cx.core.settings.lock().unwrap().searched_songs.clone());
+            if mem.recent_rev.as_ref() != Some(&rev) {
+                mem.recent = cx.core.library.tracks_by_keys(&rev.2);
+                mem.recent_rev = Some(rev);
             }
-            first = false;
-            let (r, _) = ui.allocate_exact_size(vec2(w, h), Sense::hover());
-            let mut child = ui.new_child(UiBuilder::new().max_rect(r).layout(Layout::top_down(Align::Min)));
-            child.set_clip_rect(r.intersect(ui.clip_rect()));
-            f(&mut child);
-        };
-        if show_all {
-            section(ui, cw, &mut |ui| all_tab(ui, cx, &snap, spotify_search, page.width()));
-        }
-        if show_yt {
-            section(ui, cw, &mut |ui| yt_tab(ui, cx, &snap));
-        }
-        if show_other {
-            section(ui, cw, &mut |ui| {
-                let empty = if snap.pending.iter().any(|p| *p == tab) { "Searching".to_owned() } else { snap.errors.get(&tab).cloned().filter(|e| !e.is_empty()).unwrap_or_else(|| "No results".into()) };
-                let list = results(&snap, &tab).to_vec();
-                let opts = TrackListOpts { id_salt: "search_tab", empty_text: &empty, ..Default::default() };
-                if let Some(TrackListEvent::Activated(i)) = track_list(ui, cx, &list, &opts) {
-                    cx.core.play_list(list.clone(), Some(i), "");
-                }
-            });
-        }
-        if show_recents {
-            section(ui, cw.min(720.0), &mut |ui| recents_list(ui, cx, &recents));
+            recents_list(ui, cx, &mem.recent);
+        } else if tab == "all" {
+            all_tab(ui, cx, &snap, spotify_search, page.width());
+        } else if tab == "youtube" {
+            yt_tab(ui, cx, &snap);
+        } else {
+            let empty = if snap.pending.contains(&tab) { "Searching".to_owned() } else { snap.errors.get(&tab).cloned().filter(|e| !e.is_empty()).unwrap_or_else(|| "No results".into()) };
+            let list = results(&snap, &tab);
+            let opts = TrackListOpts { id_salt: "search_tab", context: result_context(), empty_text: &empty, ..Default::default() };
+            if let Some(TrackListEvent::Activated(i)) = track_list(ui, cx, list, &opts) {
+                play(cx, list, i);
+            }
         }
     }
 
@@ -381,6 +362,7 @@ fn link_card(ui: &mut egui::Ui, cx: &mut Ctx, cw: f32, link: &Track, shown: &Tra
         let w = btn_width(&painter, theme, "Play");
         let br = Rect::from_min_size(pos2(bx, y), vec2(w, 40.0));
         if widgets::pinned(ui, UiBuilder::new().max_rect(br), |ui| widgets::brand_button(ui, cx.assets, theme, "Play", Some("play-fill"), false, true)).clicked() {
+            cx.core.remember_song(shown);
             cx.ui.push(UiAction::PlayTracks { tracks: vec![shown.clone()], start: 0 });
         }
         bx += w + 8.0;
@@ -420,20 +402,20 @@ fn all_tab(ui: &mut egui::Ui, cx: &mut Ctx, snap: &SearchSnapshot, spotify_searc
                     let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), g.size().y), Sense::hover());
                     ui.painter().galley(r.min, g, theme.danger);
                 }
-                let opts = TrackListOpts { id_salt: "search_all", ..Default::default() };
+                let opts = TrackListOpts { id_salt: "search_all", context: result_context(), ..Default::default() };
                 for (i, t) in items.iter().take(5).enumerate() {
                     let activated = ui
                         .push_id((src, i), |ui| {
                             if src == "youtube" {
                                 let w = ui.available_width();
-                                video_row(ui, cx, t, &Default::default(), w)
+                                video_row(ui, cx, t, &result_context(), w)
                             } else {
                                 track_row(ui, cx, t, i + 1, page_w > 900.0, &opts)
                             }
                         })
                         .inner;
                     if activated {
-                        cx.core.play_list(items.to_vec(), Some(i), "");
+                        play(cx, items, i);
                     }
                 }
             });
@@ -468,51 +450,29 @@ fn yt_tab(ui: &mut egui::Ui, cx: &mut Ctx, snap: &SearchSnapshot) {
         ui.spacing_mut().item_spacing.y = 2.0;
         let w = ui.available_width() - 12.0;
         for (i, t) in list.iter().enumerate() {
-            let activated = ui.push_id(i, |ui| video_row(ui, cx, t, &Default::default(), w)).inner;
+            let activated = ui.push_id(i, |ui| video_row(ui, cx, t, &result_context(), w)).inner;
             if activated {
-                cx.core.play_list(list.to_vec(), Some(i), "");
+                play(cx, list, i);
             }
         }
     });
 }
 
-fn recents_list(ui: &mut egui::Ui, cx: &mut Ctx, recents: &[String]) {
-    let theme = cx.theme;
+fn recents_list(ui: &mut egui::Ui, cx: &mut Ctx, recent: &[Track]) {
     ScrollArea::vertical().id_salt("search_recents").auto_shrink([false, false]).show(ui, |ui| {
-        ui.spacing_mut().item_spacing.y = 0.0;
-        if !recents.is_empty() {
-            if widgets::section_title(ui, theme, "Recent searches", Some("Clear")) {
-                cx.core.settings.lock().unwrap().forget_search(None);
-            }
-            ui.add_space(8.0);
+        ui.spacing_mut().item_spacing.y = 8.0;
+        let head_w = (ui.available_width() - 12.0).max(0.0);
+        if !recent.is_empty()
+            && ui.allocate_ui_with_layout(vec2(head_w, 0.0), Layout::top_down(Align::Min), |ui| widgets::section_title(ui, cx.theme, "Recent searches", Some("Clear"))).inner
+        {
+            cx.core.settings.lock().unwrap().forget_song(None);
         }
-        for (i, q) in recents.iter().enumerate() {
-            let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 40.0), Sense::click());
-            let hover = ui.rect_contains_pointer(rect.intersect(ui.clip_rect()));
-            if hover {
-                ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-                ui.painter().rect_filled(rect, theme.corner_radius(), theme.surface3);
-            }
-            widgets::focus_ring(ui, theme, &resp, theme.corner_radius());
-            widgets::draw_icon(ui, cx.assets, Rect::from_center_size(pos2(rect.left() + 12.0 + 8.0, rect.center().y), vec2(16.0, 16.0)), "clock", theme.ink_muted);
-            let g = text_galley(ui.painter(), q, theme::font_regular(TEXT), theme.ink, (rect.width() - 84.0).max(0.0), 1, 0.0);
-            ui.painter().galley(pos2(rect.left() + 40.0, rect.center().y - g.size().y / 2.0), g, theme.ink);
-            let mut removed = false;
-            if hover {
-                let xr = Rect::from_center_size(pos2(rect.right() - 15.0, rect.center().y), vec2(30.0, 30.0));
-                let r = ui
-                    .push_id(i, |ui| widgets::pinned(ui, UiBuilder::new().max_rect(xr), |ui| widgets::icon_button(ui, cx.assets, theme, "x", 14.0, None, false, "Remove from recent searches", true)))
-                    .inner;
-                removed = r.clicked();
-            }
-            if removed {
-                cx.core.settings.lock().unwrap().forget_search(Some(q));
-            } else if resp.clicked() {
-                cx.ui.search_text = q.clone();
-                cx.ui.search_debounce_at = None;
-                cx.core.run_search(q, &[]);
-                cx.core.settings.lock().unwrap().remember_search(q);
-            }
+        let opts = TrackListOpts { id_salt: "search_recents", context: TrackContext { recent: true, ..Default::default() }, empty_text: "Songs you play from a search show up here", ..Default::default() };
+        if let Some(TrackListEvent::Activated(i)) = track_rows(ui, cx, recent, &opts) {
+            cx.core.play_list(recent.to_vec(), Some(i), "");
+        }
+        if !recent.is_empty() {
+            ui.add_space(24.0);
         }
     });
 }

@@ -1,102 +1,145 @@
 use crate::app::Ctx;
+use crate::skin::{digits, wheel_volume};
 use crate::state::UiAction;
 use crate::theme::{self, TEXT, TEXT_SM};
-use crate::views::sidebar::{at, at_id, lay};
+use crate::views::sidebar::{at_id, lay};
 use crate::widgets;
-use eframe::egui::{self, CornerRadius, CursorIcon, Rect, Sense, Stroke, StrokeKind, pos2, vec2};
+use eframe::egui::{self, Align2, CursorIcon, Rect, Sense, Stroke, StrokeKind, WidgetInfo, pos2, vec2};
+use orang_core::tracks::format_time;
 
 pub fn show(ui: &mut egui::Ui, cx: &mut Ctx) {
     let th = cx.theme;
     let snap = cx.snap;
     let rect = ui.max_rect();
-    let cy = rect.center().y;
+    let p = ui.painter().clone();
     let track = snap.track.clone().filter(|t| !t.source.is_empty());
 
-    ui.painter().rect_filled(rect, 0.0, th.surface1);
-    ui.painter().rect_stroke(rect, 0.0, Stroke::new(1.0, th.border_strong), StrokeKind::Inside);
-
     let bg = ui.interact(rect, ui.scope_id().with("mini-bg"), Sense::click_and_drag());
-    if bg.hovered() && ui.input(|i| i.pointer.primary_pressed()) {
+    if bg.is_pointer_button_down_on() && ui.input(|i| i.pointer.primary_pressed()) {
         ui.ctx().send_viewport_cmd(egui::ViewportCommand::StartDrag);
     }
     if bg.double_clicked() {
         cx.ui.push(UiAction::RequestSkin("default".into()));
     }
+    let over = ui.ctx().pointer_hover_pos().is_some_and(|p| rect.contains(p));
+    let volume = wheel_volume(ui, cx, over);
 
-    let x0 = rect.left() + 12.0;
-    let cover = Rect::from_min_size(pos2(x0, cy - 36.0), vec2(72.0, 72.0));
+    let side = rect.height().min(rect.width() * 0.48);
+    let cover = Rect::from_min_size(pos2(rect.left(), rect.center().y - side * 0.5), vec2(side, side));
+    p.rect_filled(rect, 0.0, th.surface1);
+    let wash = (if th.dark { 0.30 } else { 0.24 }) * if track.is_some() && cx.ui.art_tint_now.found() { 1.0 } else { 0.3 };
+    widgets::draw_horizontal_gradient(&p, rect.with_min_x(cover.right()), theme::alpha(th.art, wash), theme::alpha(th.art, wash * 0.3), 0.0);
     let src = track.as_ref().map(|t| t.art.as_str()).unwrap_or("");
-    widgets::draw_cover(ui, cx.assets, th, cover, src, "music", th.radius_large);
+    widgets::draw_cover(ui, cx.assets, th, cover, src, "music", 0.0);
 
-    let rx = rect.right() - 12.0 - 30.0;
-    let top = rect.top() + 12.0;
-    if at_id(ui, "mini-quit", Rect::from_min_size(pos2(rx, top), vec2(30.0, 30.0)), |ui| {
-        widgets::icon_button(ui, cx.assets, th, "x", 14.0, None, false, "Quit", true)
-    })
-    .clicked()
-    {
-        cx.ui.push(UiAction::QuitApp);
-    }
-    if at_id(ui, "mini-full", Rect::from_min_size(pos2(rx, top + 30.0), vec2(30.0, 30.0)), |ui| {
-        widgets::icon_button(ui, cx.assets, th, "maximize", 14.0, None, false, "Full player", true)
-    })
-    .clicked()
-    {
-        cx.ui.push(UiAction::RequestSkin("default".into()));
+    // progress, dragged first so the time can follow it
+    let seekable = track.is_some() && snap.duration > 0.0;
+    let sid = ui.scope_id().with("mini-seek");
+    let mut drag: Option<f64> = ui.data(|d| d.get_temp::<Option<f64>>(sid)).flatten();
+    let foot = Rect::from_min_max(pos2(cover.right(), rect.bottom() - 12.0), rect.max);
+    if seekable {
+        let r = ui.interact(foot, sid, Sense::click_and_drag()).on_hover_cursor(CursorIcon::PointingHand);
+        let down = ui.input(|i| i.pointer.primary_down());
+        if let Some(at) = r.interact_pointer_pos().filter(|_| down || r.clicked()) {
+            drag = Some(((at.x - foot.left()) / foot.width()).clamp(0.0, 1.0) as f64 * snap.duration);
+        }
+        let position = drag.unwrap_or(snap.position);
+        if !down && drag.is_some() {
+            cx.core.player.seek(position);
+            drag = None;
+        }
+        ui.data_mut(|d| d.insert_temp(sid, drag));
+        r.widget_info(|| WidgetInfo::slider(true, position, "Playback position"));
+        let hot = ui.ctx().animate_bool_with_time(sid.with("hot"), r.hovered() || drag.is_some(), th.fast_secs());
+        let line = foot.with_min_y(foot.bottom() - 3.0 - 3.0 * hot);
+        p.rect_filled(line, 0.0, theme::alpha(th.ink, 0.13));
+        let done = (position / snap.duration).clamp(0.0, 1.0) as f32;
+        p.rect_filled(line.with_max_x(line.left() + line.width() * done), 0.0, th.primary);
     }
 
-    let tx = cover.right() + 12.0;
-    let tw = (rx - 12.0 - tx).max(0.0);
+    let (x0, x1) = (cover.right() + 12.0, rect.right() - 12.0);
     let (title, artist) = match &track {
         Some(t) => (t.display_title(), t.artist.clone()),
         None => ("Nothing playing".to_string(), String::new()),
     };
-    let gt = lay(ui, &title, theme::font_semibold(TEXT), th.ink, tw, 0.0);
-    let ga = lay(ui, if artist.is_empty() { " " } else { &artist }, theme::font_regular(TEXT_SM), th.ink_muted, tw, 0.0);
-    let total = gt.size().y + 2.0 + ga.size().y + 2.0 + 32.0;
-    let mut y = cy - total * 0.5;
-    let hy = gt.size().y + 2.0;
-    ui.painter().galley(pos2(tx, y), gt, th.ink);
-    y += hy;
-    let hy = ga.size().y + 2.0;
-    ui.painter().galley(pos2(tx, y), ga, th.ink_muted);
-    y += hy;
+    // a narrow bar shows them only under the pointer
+    let windowed = rect.width() >= 300.0 || over;
+    let title_w = if windowed { x1 - 50.0 - x0 } else { x1 - x0 };
+    let gt = lay(ui, &title, theme::font_semibold(TEXT), th.ink, title_w, 0.0);
+    let row_h = 34.0;
+    let sub_h = 17.0;
+    let mut y = rect.top() + (rect.height() - 10.0 - gt.size().y - sub_h - 4.0 - row_h).max(2.0) * 0.5;
 
-    let row = |i: f32| Rect::from_min_size(pos2(tx + i * 34.0, y), vec2(32.0, 32.0));
-    if at_id(ui, "mini-prev", row(0.0), |ui| widgets::icon_button(ui, cx.assets, th, "skip-back-fill", 16.0, Some(th.ink), false, "", true)).clicked() {
-        cx.core.player.previous();
-    }
-    let pr = row(1.0);
-    let presp = ui.interact(pr, ui.scope_id().with("mini-play"), Sense::click());
-    if presp.hovered() {
-        ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
-    }
-    let bgc = if presp.is_pointer_button_down_on() {
-        th.primary_active
-    } else if presp.hovered() {
-        th.primary_hover
-    } else {
-        th.primary
-    };
-    ui.painter().rect_filled(pr, CornerRadius::same(if th.radius > 0.0 { 16 } else { 0 }), bgc);
-    widgets::focus_ring(ui, th, &presp.clone().with_new_rect(pr.expand(4.0)), CornerRadius::same(20));
-    let stopped = snap.paused || snap.idle;
-    let ic = Rect::from_center_size(pos2(pr.center().x + if stopped { 1.0 } else { 0.0 }, pr.center().y), vec2(15.0, 15.0));
-    widgets::draw_icon(ui, cx.assets, ic, if stopped { "play-fill" } else { "pause-fill" }, th.ink_on_primary);
-    if presp.clicked() {
-        cx.core.player.toggle_pause();
-    }
-    if at_id(ui, "mini-next", row(2.0), |ui| widgets::icon_button(ui, cx.assets, th, "skip-forward-fill", 16.0, Some(th.ink), false, "", true)).clicked() {
-        cx.core.player.next();
-    }
-    if let Some(t) = &track {
-        let liked = cx.core.library.is_liked(&t.key());
-        if at(ui, row(3.0), |ui| widgets::like_button(ui, cx.assets, th, liked, 16.0)).clicked() {
-            cx.core.library.set_liked(t, !liked);
+    let ty = y + gt.size().y * 0.5;
+    if windowed {
+        for (i, (glyph, tip, act)) in [("x", "Quit", UiAction::QuitApp), ("maximize", "Full player", UiAction::RequestSkin("default".into()))].into_iter().enumerate() {
+            let r = Rect::from_center_size(pos2(x1 - 6.0 - i as f32 * 28.0, ty), vec2(28.0, 28.0));
+            if at_id(ui, tip, r, |ui| widgets::icon_button(ui, cx.assets, th, glyph, 12.0, Some(th.ink_muted), false, tip, true)).clicked() {
+                cx.ui.push(act);
+            }
         }
     }
 
-    let frac = if snap.duration > 0.0 { (snap.position / snap.duration).clamp(0.0, 1.0) as f32 } else { 0.0 };
-    let line = Rect::from_min_size(pos2(rect.left() + 1.0, rect.bottom() - 1.0 - 2.0), vec2((rect.width() - 2.0) * frac, 2.0));
-    ui.painter().rect_filled(line, 0.0, th.primary);
+    // like, then the total, then the time leave a narrow bar
+    let bx = x0 - 8.0;
+    let gap = ((rect.right() - 2.0 - bx - 32.0 * 2.0 - row_h) * 0.5).clamp(0.0, 3.0);
+    let mut end = bx + 32.0 * 2.0 + row_h + gap * 2.0;
+    let like = track.as_ref().filter(|_| end + gap + 32.0 <= x1 + 8.0);
+    if like.is_some() {
+        end += gap + 32.0;
+    }
+    let now = format_time(drag.unwrap_or(snap.position));
+    let whole = if seekable { format!("{now} / {}", format_time(snap.duration)) } else { now.clone() };
+    let fits = |s: &String| {
+        let widest = s.replace(|c: char| c.is_ascii_digit(), "0");
+        end + 6.0 + lay(ui, &widest, theme::font_regular(TEXT_SM), th.ink_muted, f32::INFINITY, 0.0).size().x <= x1
+    };
+    let time = [whole.clone(), now].into_iter().filter(|_| track.is_some()).find(fits);
+
+    let sub = match (volume, drag) {
+        (Some(v), _) => format!("Volume {v:.0}%"),
+        (_, Some(_)) if time.is_none() => whole,
+        _ => artist,
+    };
+    for (id, g, full, h) in [
+        ("mini-title", gt.clone(), &title, gt.size().y),
+        ("mini-artist", lay(ui, &sub, theme::font_regular(TEXT_SM), th.ink_secondary, x1 - x0, 0.0), &sub, sub_h),
+    ] {
+        let at = Rect::from_min_size(pos2(x0, y), g.size());
+        if g.elided {
+            ui.interact(at, ui.scope_id().with(id), Sense::hover()).on_hover_text(full);
+        }
+        p.galley(at.min, g, th.ink);
+        y += h;
+    }
+    y += 4.0;
+
+    let cy = y + row_h * 0.5;
+    let mut x = bx;
+    let mut slot = |size: f32| {
+        let r = Rect::from_center_size(pos2(x + size * 0.5, cy), vec2(size, size));
+        x += size + gap;
+        r
+    };
+    if at_id(ui, "mini-prev", slot(32.0), |ui| widgets::icon_button(ui, cx.assets, th, "skip-back-fill", 16.0, Some(th.ink), false, "Previous", true)).clicked() {
+        cx.core.player.previous();
+    }
+    let playing = !snap.paused && !snap.idle;
+    let r = at_id(ui, "mini-play", slot(row_h), |ui| widgets::play_button(ui, cx.assets, th, row_h, playing, snap.buffering, true));
+    if r.on_hover_text(if playing { "Pause" } else { "Play" }).clicked() {
+        cx.core.player.toggle_pause();
+    }
+    if at_id(ui, "mini-next", slot(32.0), |ui| widgets::icon_button(ui, cx.assets, th, "skip-forward-fill", 16.0, Some(th.ink), false, "Next", true)).clicked() {
+        cx.core.player.next();
+    }
+    if let Some(t) = like {
+        let liked = cx.core.library.is_liked(&t.key());
+        if at_id(ui, "mini-like", slot(32.0), |ui| widgets::like_button(ui, cx.assets, th, liked, 16.0)).clicked() {
+            cx.core.library.set_liked(t, !liked);
+        }
+    }
+    if let Some(text) = time {
+        digits(&p, pos2(x1, cy), Align2::RIGHT_CENTER, &text, theme::font_regular(TEXT_SM), th.ink_muted);
+    }
+    p.rect_stroke(rect, 0.0, Stroke::new(1.0, th.border_strong), StrokeKind::Inside);
 }

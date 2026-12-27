@@ -22,6 +22,7 @@ unins000.exe    Inno Setup 6.7.3, Inno Setup License
 These parts are inside OrangPlayer itself, the font and icon licenses are in the licenses folder:
 
 Inter           font, SIL Open Font License 1.1, https://github.com/rsms/inter
+Tiny5           font of the Retro skin, a smaller cut, SIL Open Font License 1.1, https://github.com/Gissio/font_tiny5
 Lucide          icons, ISC, https://github.com/lucide-icons/lucide
 librespot       Spotify playback, MIT, with a small change in spotify/vendor/librespot-core, https://github.com/librespot-org/librespot
 egui, eframe    window and drawing, MIT or Apache 2.0, https://github.com/emilk/egui
